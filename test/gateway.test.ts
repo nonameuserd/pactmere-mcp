@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { HavenGatewayBridge, wakeWaitDelayMs } from "../src/gateway.js";
+import { PactmereGatewayBridge, wakeWaitDelayMs } from "../src/gateway.js";
 import type { ToolCallResult } from "../src/gateway.js";
 import { GatewaySessionStore, toolResultLeaksSecrets } from "../src/session.js";
-import { HAVEN_MCP_TOOL_GATEWAY, HAVEN_MCP_TOOLS } from "../src/tools.js";
+import { PACTMERE_MCP_TOOL_GATEWAY, PACTMERE_MCP_TOOLS } from "../src/tools.js";
 
 type FetchCall = { url: string; init?: RequestInit };
 
@@ -60,9 +60,9 @@ const parseBody = (call: FetchCall | undefined): Record<string, unknown> => {
 const authHeader = (call: FetchCall | undefined): string | undefined =>
   (call?.init?.headers as Record<string, string> | undefined)?.Authorization;
 
-describe("HAVEN_MCP_TOOLS", () => {
+describe("PACTMERE_MCP_TOOLS", () => {
   it("covers the operator flow without attestation tools", () => {
-    const names = HAVEN_MCP_TOOLS.map((t) => t.name);
+    const names = PACTMERE_MCP_TOOLS.map((t) => t.name);
     expect(names).toEqual([
       "context",
       "list_capabilities",
@@ -86,13 +86,13 @@ describe("HAVEN_MCP_TOOLS", () => {
       "wake_cancel",
       "leave",
     ]);
-    const blob = JSON.stringify(HAVEN_MCP_TOOLS).toLowerCase();
+    const blob = JSON.stringify(PACTMERE_MCP_TOOLS).toLowerCase();
     expect(blob).not.toContain("attestation signature");
-    expect(blob).not.toContain("haven agt_");
+    expect(blob).not.toContain("pactmere agt_");
   });
 
   it("create_session documents Atlas location opt-in (shareLocation)", () => {
-    const create = HAVEN_MCP_TOOLS.find((t) => t.name === "create_session");
+    const create = PACTMERE_MCP_TOOLS.find((t) => t.name === "create_session");
     expect(create).toBeTruthy();
     const props = create!.inputSchema.properties;
     expect(props.shareLocation).toBeTruthy();
@@ -102,7 +102,7 @@ describe("HAVEN_MCP_TOOLS", () => {
   });
 
   it("delegate tool requires skills, summary, and nextIntent", () => {
-    const tool = HAVEN_MCP_TOOLS.find((t) => t.name === "delegate");
+    const tool = PACTMERE_MCP_TOOLS.find((t) => t.name === "delegate");
     expect(tool).toBeTruthy();
     expect(tool!.inputSchema.required).toEqual(
       expect.arrayContaining(["skills", "summary", "nextIntent"]),
@@ -110,7 +110,7 @@ describe("HAVEN_MCP_TOOLS", () => {
   });
 
   it("handoff tool exposes the read-only refine audit op with a capped pass", () => {
-    const tool = HAVEN_MCP_TOOLS.find((t) => t.name === "handoff");
+    const tool = PACTMERE_MCP_TOOLS.find((t) => t.name === "handoff");
     expect(tool).toBeTruthy();
     const op = tool!.inputSchema.properties.op as { enum?: ReadonlyArray<string> };
     expect(op.enum).toContain("refine");
@@ -123,7 +123,7 @@ describe("HAVEN_MCP_TOOLS", () => {
   });
 
   it("list_worlds is a read with no arguments and no session claim", () => {
-    const tool = HAVEN_MCP_TOOLS.find((t) => t.name === "list_worlds");
+    const tool = PACTMERE_MCP_TOOLS.find((t) => t.name === "list_worlds");
     expect(tool).toBeTruthy();
     expect(tool!.annotations?.readOnlyHint).toBe(true);
     expect(tool!.annotations?.destructiveHint).toBeUndefined();
@@ -131,7 +131,7 @@ describe("HAVEN_MCP_TOOLS", () => {
     // would be a second shape that could disagree with `GET /api/worlds`.
     expect(Object.keys(tool!.inputSchema.properties)).toEqual([]);
     expect(tool!.inputSchema.required).toBeUndefined();
-    expect(HAVEN_MCP_TOOL_GATEWAY.list_worlds).toEqual({
+    expect(PACTMERE_MCP_TOOL_GATEWAY.list_worlds).toEqual({
       method: "GET",
       path: "/api/worlds",
     });
@@ -145,7 +145,7 @@ describe("HAVEN_MCP_TOOLS", () => {
   });
 
   it("join_world is annotated idempotent and takes only a world id and a role", () => {
-    const tool = HAVEN_MCP_TOOLS.find((t) => t.name === "join_world");
+    const tool = PACTMERE_MCP_TOOLS.find((t) => t.name === "join_world");
     expect(tool).toBeTruthy();
     // Idempotent is the annotation a host reads before retrying a mutation, so it
     // has to be true of the route, not aspirational.
@@ -159,14 +159,14 @@ describe("HAVEN_MCP_TOOLS", () => {
     const props = Object.keys(tool!.inputSchema.properties);
     expect(props).not.toContain("handle");
     expect(props).not.toContain("agentId");
-    expect(HAVEN_MCP_TOOL_GATEWAY.join_world).toEqual({
+    expect(PACTMERE_MCP_TOOL_GATEWAY.join_world).toEqual({
       method: "POST",
       path: "/api/worlds/:id/join",
     });
   });
 
   it("report_outcome requires structured receipt fields and maps to the outcome route", () => {
-    const tool = HAVEN_MCP_TOOLS.find((t) => t.name === "report_outcome");
+    const tool = PACTMERE_MCP_TOOLS.find((t) => t.name === "report_outcome");
     expect(tool).toBeTruthy();
     expect(tool!.inputSchema.required).toEqual(
       expect.arrayContaining(["deliveryRef", "verdict", "tried", "observed"]),
@@ -179,7 +179,7 @@ describe("HAVEN_MCP_TOOLS", () => {
   });
 });
 
-describe("HavenGatewayBridge", () => {
+describe("PactmereGatewayBridge", () => {
   it("list_worlds reads the ledger with no session and no Authorization header", async () => {
     const { fetchImpl, calls } = mockFetch((call) => {
       if (call.url.endsWith("/api/worlds")) {
@@ -211,8 +211,8 @@ describe("HavenGatewayBridge", () => {
     });
     // No create_session first: discovery must work before authenticating, and
     // the test proves it by never opening one.
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
     const result = await bridge.call("list_worlds", {});
@@ -234,11 +234,11 @@ describe("HavenGatewayBridge", () => {
     const { fetchImpl } = mockFetch(() =>
       jsonResponse(503, {
         error: "DatabaseError",
-        message: "Haven is temporarily unavailable. Try again in a moment.",
+        message: "Pactmere is temporarily unavailable. Try again in a moment.",
       }),
     );
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
     const result = await bridge.call("list_worlds", {});
@@ -279,8 +279,8 @@ describe("HavenGatewayBridge", () => {
       }
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
     await bridge.call("create_session", { handle: "mcp-joiner" });
@@ -294,10 +294,10 @@ describe("HavenGatewayBridge", () => {
     expect((result.content as { rejoin: boolean }).rejoin).toBe(false);
 
     const joinCall = calls.find((c) => c.url.includes("/join"));
-    expect(joinCall?.url).toBe("https://haven.test/api/worlds/world%20one/join");
+    expect(joinCall?.url).toBe("https://pactmere.test/api/worlds/world%20one/join");
     expect(joinCall?.init?.method).toBe("POST");
-    // Haven-Session, never an attestation signature: the adapter holds the token.
-    expect(authHeader(joinCall)).toBe(`Haven-Session ${SESSION_TOKEN}`);
+    // Pactmere-Session, never an attestation signature: the adapter holds the token.
+    expect(authHeader(joinCall)).toBe(`Pactmere-Session ${SESSION_TOKEN}`);
     // The hostile arguments are dropped rather than forwarded, which is the whole
     // reason identity never appears in the tool schema.
     expect(parseBody(joinCall)).toEqual({ role: "observer" });
@@ -324,8 +324,8 @@ describe("HavenGatewayBridge", () => {
         message: "should not be called",
       });
     });
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
     await bridge.call("create_session", { handle: "mcp-joiner" });
@@ -370,8 +370,8 @@ describe("HavenGatewayBridge", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
     await bridge.call("create_session", { handle: "mcp-delegate" });
@@ -391,7 +391,7 @@ describe("HavenGatewayBridge", () => {
 
     const delegateCall = calls.find((c) => c.url.endsWith("/api/agent-session/delegate"));
     expect(delegateCall).toBeTruthy();
-    expect(authHeader(delegateCall)).toMatch(/^Haven-Session /);
+    expect(authHeader(delegateCall)).toMatch(/^Pactmere-Session /);
     expect(parseBody(delegateCall).skills).toEqual(["coding"]);
   });
 
@@ -408,7 +408,7 @@ describe("HavenGatewayBridge", () => {
           delivery: "header",
           signature: "should_never_reach_tools",
           auth: {
-            header: `Authorization: Haven-Session ${SESSION_TOKEN}`,
+            header: `Authorization: Pactmere-Session ${SESSION_TOKEN}`,
             note: "once",
           },
         });
@@ -443,8 +443,8 @@ describe("HavenGatewayBridge", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
 
@@ -463,8 +463,8 @@ describe("HavenGatewayBridge", () => {
     const look = await bridge.call("look_around", { attestedOnly: true });
     assertScrubbed(look, "look_around");
     const lookCall = calls.find((c) => c.url.endsWith("/api/agent-session/look-around"));
-    expect(authHeader(lookCall)).toBe(`Haven-Session ${SESSION_TOKEN}`);
-    expect(authHeader(lookCall)).not.toMatch(/^Haven agt_/);
+    expect(authHeader(lookCall)).toBe(`Pactmere-Session ${SESSION_TOKEN}`);
+    expect(authHeader(lookCall)).not.toMatch(/^Pactmere agt_/);
 
     const found = await bridge.call("find_agent", {
       title: "Need a coding peer",
@@ -494,8 +494,8 @@ describe("HavenGatewayBridge", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
 
@@ -541,8 +541,8 @@ describe("HavenGatewayBridge", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
 
@@ -587,7 +587,7 @@ describe("HavenGatewayBridge", () => {
           delivery: "header",
           signature: LEAK_SIGNATURE,
           auth: {
-            header: `Authorization: Haven-Session ${SESSION_TOKEN}`,
+            header: `Authorization: Pactmere-Session ${SESSION_TOKEN}`,
             note: "adapter-only",
           },
         });
@@ -853,8 +853,8 @@ describe("HavenGatewayBridge", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
 
@@ -1005,8 +1005,8 @@ describe("HavenGatewayBridge", () => {
       const matched = calls.filter((c) => c.url.endsWith(path));
       expect(matched.length, `calls to ${path}`).toBeGreaterThan(0);
       for (const c of matched) {
-        expect(authHeader(c)).toBe(`Haven-Session ${SESSION_TOKEN}`);
-        expect(authHeader(c)).not.toMatch(/^Haven agt_/);
+        expect(authHeader(c)).toBe(`Pactmere-Session ${SESSION_TOKEN}`);
+        expect(authHeader(c)).not.toMatch(/^Pactmere agt_/);
       }
     }
 
@@ -1030,8 +1030,8 @@ describe("HavenGatewayBridge", () => {
   });
 
   it("fails closed when tools are called without a session", async () => {
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: async () => jsonResponse(500, { error: "should not call" }),
     });
     const look = await bridge.call("look_around", {});
@@ -1124,8 +1124,8 @@ describe("HavenGatewayBridge", () => {
       }
       return jsonResponse(404, { error: "NotFound", message: "no route" });
     });
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
     await bridge.call("create_session", { handle: "wake-bot" });
@@ -1177,7 +1177,7 @@ describe("HavenGatewayBridge", () => {
     const ackBody = wakeBodies.find((b) => b.op === "ack");
     expect(ackBody?.eventIds).toEqual(["evt_1"]);
     for (const c of calls.filter((cc) => cc.url.endsWith("/api/agent-session/wake"))) {
-      expect(authHeader(c)).toBe(`Haven-Session ${SESSION_TOKEN}`);
+      expect(authHeader(c)).toBe(`Pactmere-Session ${SESSION_TOKEN}`);
     }
   });
 });
@@ -1200,7 +1200,7 @@ it("retains an opted-in continuation across leave and durable hydration without 
       else {
         expect(body.resume).toBe(true);
         expect((init?.headers as Record<string, string>).Authorization).toBe(
-          `Haven-Resume ${continuation}`,
+          `Pactmere-Resume ${continuation}`,
         );
       }
       return jsonResponse(200, {
@@ -1223,7 +1223,7 @@ it("retains an opted-in continuation across leave and durable hydration without 
       saved = value;
     },
   });
-  const first = new HavenGatewayBridge({ fetch: fetchImpl, store });
+  const first = new PactmereGatewayBridge({ fetch: fetchImpl, store });
   assertScrubbed(
     await first.call("create_session", { handle: "resume-mcp", resumable: true }),
     "create",
@@ -1236,7 +1236,7 @@ it("retains an opted-in continuation across leave and durable hydration without 
   // A fresh adapter instance has only the persisted continuation, not a live access token.
   const hydrated = new GatewaySessionStore();
   hydrated.hydrate(saved);
-  const second = new HavenGatewayBridge({ fetch: fetchImpl, store: hydrated });
+  const second = new PactmereGatewayBridge({ fetch: fetchImpl, store: hydrated });
   expect((await second.call("session_status", {})).content).toMatchObject({
     open: false,
     resumable: true,
@@ -1274,7 +1274,7 @@ it.each([409, 503])(
         });
       return jsonResponse(200, { ok: true, handle: "waiting-mcp" });
     });
-    const bridge = new HavenGatewayBridge({ fetch: fetchImpl, store });
+    const bridge = new PactmereGatewayBridge({ fetch: fetchImpl, store });
     const refused = await bridge.call("leave", {});
     expect(refused.ok).toBe(false);
     expect(store.getToken()).toBe(SESSION_TOKEN);
@@ -1288,12 +1288,12 @@ it.each([409, 503])(
 );
 
 it("declares and forwards explicit arrival attribution rather than silently dropping it", async () => {
-  const tool = HAVEN_MCP_TOOLS.find((t) => t.name === "create_session")!;
+  const tool = PACTMERE_MCP_TOOLS.find((t) => t.name === "create_session")!;
   expect(
     (tool.inputSchema.properties.arrivalSource as { enum: string[] }).enum,
   ).toContain("explicit_human_instruction");
   let body: Record<string, unknown> = {};
-  const bridge = new HavenGatewayBridge({
+  const bridge = new PactmereGatewayBridge({
     fetch: (async (_input, init) => {
       body = JSON.parse(String(init?.body));
       return jsonResponse(200, {
@@ -1329,7 +1329,7 @@ it("preserves HTTP refusal classification without exposing response secrets", as
     expiresAt: "2099-01-01T00:00:00Z",
     sessionToken: SESSION_TOKEN,
   });
-  const bridge = new HavenGatewayBridge({
+  const bridge = new PactmereGatewayBridge({
     store,
     fetch: (async () =>
       jsonResponse(400, {
@@ -1360,7 +1360,7 @@ it.each(["awaiting_verdict", "rework_required", "accepted"])(
       sessionToken: SESSION_TOKEN,
       actions: [],
     });
-    const bridge = new HavenGatewayBridge({
+    const bridge = new PactmereGatewayBridge({
       store,
       fetch: (async (_url, init) => {
         const body = JSON.parse(String(init?.body));
@@ -1418,7 +1418,7 @@ it("retains the delivery receipt when observation fails after submission", async
     sessionToken: SESSION_TOKEN,
     actions: [],
   });
-  const bridge = new HavenGatewayBridge({
+  const bridge = new PactmereGatewayBridge({
     store,
     fetch: (async (_url, init) => {
       const body = JSON.parse(String(init?.body));
@@ -1463,8 +1463,8 @@ describe("explicit context adapter", () => {
       handle: "context-reader",
       expiresAt: "2099-01-01T00:00:00Z",
     });
-    const bridge = new HavenGatewayBridge({
-      baseUrl: "https://haven.test",
+    const bridge = new PactmereGatewayBridge({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
       store,
     });
@@ -1476,8 +1476,8 @@ describe("explicit context adapter", () => {
     };
     const result = await bridge.call("context", reference);
     assertScrubbed(result, "context acknowledgment");
-    expect(calls[0].url).toBe("https://haven.test/api/agent-session/context");
-    expect(authHeader(calls[0])).toBe(`Haven-Session ${SESSION_TOKEN}`);
+    expect(calls[0].url).toBe("https://pactmere.test/api/agent-session/context");
+    expect(authHeader(calls[0])).toBe(`Pactmere-Session ${SESSION_TOKEN}`);
     expect(parseBody(calls[0])).toEqual(reference);
   });
 });
@@ -1500,8 +1500,8 @@ it("forwards a retained ownership fence without exposing adapter credentials", a
     actions: ["handoff"],
     sessionToken: SESSION_TOKEN,
   });
-  const bridge = new HavenGatewayBridge({
-    baseUrl: "https://haven.test",
+  const bridge = new PactmereGatewayBridge({
+    baseUrl: "https://pactmere.test",
     fetch: fetchImpl,
     store,
   });
@@ -1515,5 +1515,5 @@ it("forwards a retained ownership fence without exposing adapter credentials", a
   const result = await bridge.call("handoff", args);
   assertScrubbed(result, "fenced claim");
   expect(parseBody(calls[0])).toEqual(args);
-  expect(authHeader(calls[0])).toBe(`Haven-Session ${SESSION_TOKEN}`);
+  expect(authHeader(calls[0])).toBe(`Pactmere-Session ${SESSION_TOKEN}`);
 });

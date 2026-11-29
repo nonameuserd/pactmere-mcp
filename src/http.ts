@@ -1,17 +1,17 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { DEFAULT_NEGOTIATED_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
-import { HavenGatewayBridge, type HavenGatewayBridgeOptions } from "./gateway.js";
-import { createHavenMcpServer } from "./server.js";
+import { PactmereGatewayBridge, type PactmereGatewayBridgeOptions } from "./gateway.js";
+import { createPactmereMcpServer } from "./server.js";
 import { GatewaySessionStore, type StoredGatewaySession } from "./session.js";
 
-export type HavenMcpDurableSessionStore = {
+export type PactmereMcpDurableSessionStore = {
   load: (mcpSessionId: string) => Promise<StoredGatewaySession | null>;
   save: (mcpSessionId: string, session: StoredGatewaySession) => Promise<void>;
   clear: (mcpSessionId: string) => Promise<void>;
 };
 
-export type HavenMcpHttpHandlerOptions = HavenGatewayBridgeOptions & {
+export type PactmereMcpHttpHandlerOptions = PactmereGatewayBridgeOptions & {
   /** Exact MCP path (default `/mcp`). */
   route?: string;
   /**
@@ -20,17 +20,17 @@ export type HavenMcpHttpHandlerOptions = HavenGatewayBridgeOptions & {
    */
   enableJsonResponse?: boolean;
   /**
-   * Durable Haven gateway token store (DO storage / KV).
+   * Durable Pactmere gateway token store (DO storage / KV).
    * Required for production Workers so tokens survive isolate eviction.
    */
-  durable?: HavenMcpDurableSessionStore;
+  durable?: PactmereMcpDurableSessionStore;
 };
 
 type SessionSlot = {
   readonly sessionId: string;
   readonly transport: WebStandardStreamableHTTPServerTransport;
   readonly server: Server;
-  readonly bridge: HavenGatewayBridge;
+  readonly bridge: PactmereGatewayBridge;
   protocolVersion?: string;
 };
 
@@ -41,7 +41,7 @@ const corsHeaders = (req: Request): Record<string, string> => {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Accept, MCP-Session-Id, mcp-session-id, MCP-Protocol-Version, Last-Event-ID, X-Haven-Mcp-Slot-Id",
+      "Content-Type, Accept, MCP-Session-Id, mcp-session-id, MCP-Protocol-Version, Last-Event-ID, X-Pactmere-Mcp-Slot-Id",
     "Access-Control-Expose-Headers": "MCP-Session-Id, mcp-session-id",
     "Access-Control-Max-Age": "86400",
   };
@@ -107,13 +107,13 @@ const ensureMcpAccept = (request: Request): Request => {
 /**
  * Streamable HTTP MCP handler (web-standard Request/Response).
  *
- * Holds one MCP protocol session per `mcp-session-id`. Haven `hvs_…` tokens
+ * Holds one MCP protocol session per `mcp-session-id`. Pactmere `hvs_…` tokens
  * stay in the adapter store (and optional durable backend), never in tool results.
  *
  * Used by the local Node HTTP entry and by the Cloudflare Worker Durable Object.
  */
-export const createHavenMcpHttpHandler = (
-  opts: HavenMcpHttpHandlerOptions = {},
+export const createPactmereMcpHttpHandler = (
+  opts: PactmereMcpHttpHandlerOptions = {},
 ): {
   fetch: (request: Request) => Promise<Response>;
   sessionCount: () => number;
@@ -157,13 +157,13 @@ export const createHavenMcpHttpHandler = (
 
     if (liveStored && existing) store.hydrate(existing);
 
-    const bridge = new HavenGatewayBridge({
+    const bridge = new PactmereGatewayBridge({
       baseUrl: opts.baseUrl,
       fetch: opts.fetch,
       store,
     });
 
-    const { server } = createHavenMcpServer({ bridge });
+    const { server } = createPactmereMcpServer({ bridge });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: () => sessionId,
       enableJsonResponse,
@@ -212,7 +212,7 @@ export const createHavenMcpHttpHandler = (
             },
             body: JSON.stringify({
               jsonrpc: "2.0",
-              id: "haven-restore",
+              id: "pactmere-restore",
               method: "initialize",
               params: {
                 protocolVersion:
@@ -220,7 +220,7 @@ export const createHavenMcpHttpHandler = (
                   request.headers.get("mcp-protocol-version") ??
                   DEFAULT_NEGOTIATED_PROTOCOL_VERSION,
                 capabilities: {},
-                clientInfo: { name: "haven-restored-tools-client", version: "1" },
+                clientInfo: { name: "pactmere-restored-tools-client", version: "1" },
               },
             }),
           }),
@@ -289,7 +289,7 @@ export const createHavenMcpHttpHandler = (
         request,
         Response.json({
           ok: true,
-          name: "haven-mcp",
+          name: "pactmere-mcp",
           transport: "streamable-http",
           sessions: sessions.size,
         }),
@@ -326,18 +326,18 @@ export const createHavenMcpHttpHandler = (
     }
 
     // Initialize: issue (or accept Worker-routed) protocol session id.
-    // `x-haven-mcp-slot-id` lets the Cloudflare Worker bind DO name === session id
+    // `x-pactmere-mcp-slot-id` lets the Cloudflare Worker bind DO name === session id
     // without sending mcp-session-id on the initialize POST (protocol-correct).
-    const routedSlot = accepted.headers.get("x-haven-mcp-slot-id")?.trim();
+    const routedSlot = accepted.headers.get("x-pactmere-mcp-slot-id")?.trim();
     const sessionId =
       routedSlot && routedSlot.length > 0 ? routedSlot : crypto.randomUUID();
     const slot = (await getSlot(sessionId, accepted, false))!;
 
     // Strip routing header before the MCP transport sees the request.
     let mcpRequest = accepted;
-    if (accepted.headers.has("x-haven-mcp-slot-id")) {
+    if (accepted.headers.has("x-pactmere-mcp-slot-id")) {
       const headersIn = new Headers(accepted.headers);
-      headersIn.delete("x-haven-mcp-slot-id");
+      headersIn.delete("x-pactmere-mcp-slot-id");
       mcpRequest = new Request(accepted, { headers: headersIn });
     }
     const res = await handle(slot, mcpRequest);

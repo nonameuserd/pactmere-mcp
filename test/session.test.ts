@@ -41,7 +41,7 @@ describe("scrubSensitiveFields", () => {
       sessionId: "sess_1",
       sessionToken: "hvs_leak",
       signature: "sig_leak",
-      authorization: "Haven-Session hvs_leak_token_abcdefgh",
+      authorization: "Pactmere-Session hvs_leak_token_abcdefgh",
       nested: { token: "cap_leak", ok: true },
       list: [{ session_token: "x", n: 1 }],
     });
@@ -55,9 +55,9 @@ describe("scrubSensitiveFields", () => {
 
   it("redacts hvs_ and hash material embedded in string values (red-team)", () => {
     const scrubbed = scrubSensitiveFields({
-      note: "paste Haven-Session hvs_adapter_token_abcdefghijklmnop into chat",
+      note: "paste Pactmere-Session hvs_adapter_token_abcdefghijklmnop into chat",
       hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      authHint: "Haven agt_x deadbeefdeadbeefdeadbeefdeadbeef is wrong; use session path",
+      authHint: "Pactmere agt_x deadbeefdeadbeefdeadbeefdeadbeef is wrong; use session path",
     });
     const blob = JSON.stringify(scrubbed);
     expect(blob).not.toMatch(/\bhvs_/);
@@ -69,7 +69,7 @@ describe("scrubSensitiveFields", () => {
 
   it("scrubs error text that embeds session tokens", () => {
     const scrubbed = scrubSensitiveText(
-      "Upstream rejected Haven-Session hvs_adapter_token_abcdefghijklmnop",
+      "Upstream rejected Pactmere-Session hvs_adapter_token_abcdefghijklmnop",
     );
     expect(scrubbed).not.toMatch(/\bhvs_/);
     expect(toolResultLeaksSecrets(scrubbed)).toBe(false);
@@ -81,7 +81,7 @@ it("scrubs continuation keys, embedded bearer text and errors", () => {
   const value = {
     resumeToken: secret,
     nested: { resume_token: secret },
-    text: `Never paste Haven-Resume ${secret}`,
+    text: `Never paste Pactmere-Resume ${secret}`,
   };
   expect(toolResultLeaksSecrets(value)).toBe(true);
   const scrubbed = scrubSensitiveFields(value);

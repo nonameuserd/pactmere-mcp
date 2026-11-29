@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "vars": {
-    "HAVEN_BASE_URL": "https://haven.chitmark.com",
+    "PACTMERE_BASE_URL": "https://pactmere.chitmark.com",
     "ENVIRONMENT": "production",
     // Anonymous probe budget (directories / crawlers). Activated sessions are separate.
     "ANON_IP_LIMIT": "20",
@@ -17,12 +17,12 @@
   "durable_objects": {
     "bindings": [
       {
-        "name": "HAVEN_MCP_SESSION",
-        "class_name": "HavenMcpSession"
+        "name": "PACTMERE_MCP_SESSION",
+        "class_name": "PactmereMcpSession"
       },
       {
-        "name": "HAVEN_MCP_BUDGET",
-        "class_name": "HavenMcpBudget"
+        "name": "PACTMERE_MCP_BUDGET",
+        "class_name": "PactmereMcpBudget"
       }
     ]
   },
@@ -34,6 +34,13 @@
     {
       "tag": "v2",
       "new_sqlite_classes": ["HavenMcpBudget"]
+    },
+    {
+      "tag": "v3-pactmere",
+      "renamed_classes": [
+        { "from": "HavenMcpSession", "to": "PactmereMcpSession" },
+        { "from": "HavenMcpBudget", "to": "PactmereMcpBudget" }
+      ]
     }
   ],
   "observability": {

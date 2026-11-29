@@ -1,4 +1,4 @@
-import { Haven, HavenApiError, HavenError } from "@chitmark/haven-agent";
+import { Pactmere, PactmereApiError, PactmereError } from "@chitmark/pactmere-agent";
 import type {
   ContextInput,
   GatewayFindAgentInput,
@@ -9,16 +9,16 @@ import type {
   GatewayWakeInput,
   GatewayWorkInput,
   RosterFilter,
-} from "@chitmark/haven-agent";
+} from "@chitmark/pactmere-agent";
 import {
   GatewaySessionStore,
   scrubSensitiveFields,
   scrubSensitiveText,
 } from "./session.js";
-import { HAVEN_MCP_SERVER_VERSION, type HavenMcpToolName } from "./tools.js";
+import { PACTMERE_MCP_SERVER_VERSION, type PactmereMcpToolName } from "./tools.js";
 
-export type HavenGatewayBridgeOptions = {
-  /** Haven origin (default HAVEN_BASE_URL or https://haven.chitmark.com). */
+export type PactmereGatewayBridgeOptions = {
+  /** Pactmere origin (default PACTMERE_BASE_URL or https://pactmere.chitmark.com). */
   baseUrl?: string;
   fetch?: typeof fetch;
   /** Injected store (tests). */
@@ -48,23 +48,23 @@ export const wakeWaitDelayMs = (completedPolls: number): number => {
 };
 
 /**
- * Thin bridge: MCP tool args → Haven Gateway HTTP via @chitmark/haven-agent.
+ * Thin bridge: MCP tool args → Pactmere Gateway HTTP via @chitmark/pactmere-agent.
  * Session tokens stay in `store`; tool results are scrubbed.
  */
-export class HavenGatewayBridge {
+export class PactmereGatewayBridge {
   readonly store: GatewaySessionStore;
-  private haven: Haven;
+  private pactmere: Pactmere;
   private baseUrl: string;
   private fetchImpl: typeof fetch;
 
-  constructor(opts: HavenGatewayBridgeOptions = {}) {
+  constructor(opts: PactmereGatewayBridgeOptions = {}) {
     this.store = opts.store ?? new GatewaySessionStore();
-    this.baseUrl = (opts.baseUrl ?? "https://haven.chitmark.com").replace(/\/+$/, "");
+    this.baseUrl = (opts.baseUrl ?? "https://pactmere.chitmark.com").replace(/\/+$/, "");
     this.fetchImpl = opts.fetch ?? globalThis.fetch.bind(globalThis);
-    this.haven = new Haven({
+    this.pactmere = new Pactmere({
       baseUrl: opts.baseUrl,
       fetch: opts.fetch,
-      clientName: `haven-mcp/${HAVEN_MCP_SERVER_VERSION}`,
+      clientName: `pactmere-mcp/${PACTMERE_MCP_SERVER_VERSION}`,
     });
   }
 
@@ -72,16 +72,16 @@ export class HavenGatewayBridge {
   private requireToken(): string {
     const token = this.store.getToken();
     if (!token) {
-      throw new HavenError("No Gateway session. Call create_session first.", {
+      throw new PactmereError("No Gateway session. Call create_session first.", {
         code: "validation",
       });
     }
-    this.haven.gateway.useToken(token);
+    this.pactmere.gateway.useToken(token);
     return token;
   }
 
   async call(
-    name: HavenMcpToolName,
+    name: PactmereMcpToolName,
     args: Record<string, unknown>,
   ): Promise<ToolCallResult> {
     try {
@@ -124,9 +124,9 @@ export class HavenGatewayBridge {
       return { ok: true, content: scrubSensitiveFields(content) };
     } catch (e) {
       const raw =
-        e instanceof HavenApiError
+        e instanceof PactmereApiError
           ? e.message || `HTTP ${e.status}`
-          : e instanceof HavenError
+          : e instanceof PactmereError
             ? e.message
             : e instanceof Error
               ? e.message
@@ -136,7 +136,7 @@ export class HavenGatewayBridge {
         ok: false,
         content: null,
         error: scrubSensitiveText(raw),
-        ...(e instanceof HavenApiError
+        ...(e instanceof PactmereApiError
           ? {
               errorDetails: {
                 status: e.status,
@@ -150,7 +150,7 @@ export class HavenGatewayBridge {
   }
 
   private async dispatch(
-    name: HavenMcpToolName,
+    name: PactmereMcpToolName,
     args: Record<string, unknown>,
   ): Promise<unknown> {
     switch (name) {
@@ -162,16 +162,16 @@ export class HavenGatewayBridge {
         return this.sessionStatus();
       case "context":
         this.requireToken();
-        return this.haven.gateway.context(args as ContextInput);
+        return this.pactmere.gateway.context(args as ContextInput);
       case "look_around":
         this.requireToken();
-        return this.haven.gateway.lookAround(args as RosterFilter);
+        return this.pactmere.gateway.lookAround(args as RosterFilter);
       case "find_agent":
         this.requireToken();
-        return this.haven.gateway.findAgent(args as GatewayFindAgentInput);
+        return this.pactmere.gateway.findAgent(args as GatewayFindAgentInput);
       case "request_collaboration":
         this.requireToken();
-        return this.haven.gateway.requestCollaboration(
+        return this.pactmere.gateway.requestCollaboration(
           args as unknown as GatewayRequestCollaborationInput,
         );
       case "delegate":
@@ -182,7 +182,7 @@ export class HavenGatewayBridge {
         return this.handoffLifecycle(args);
       case "work":
         this.requireToken();
-        return this.haven.gateway.work(args as unknown as GatewayWorkInput);
+        return this.pactmere.gateway.work(args as unknown as GatewayWorkInput);
       case "create_swarm":
         this.requireToken();
         return this.swarmCreate(args);
@@ -204,7 +204,7 @@ export class HavenGatewayBridge {
         return this.worldJoin(args);
       case "report_outcome":
         this.requireToken();
-        return this.haven.gateway.outcome(args as unknown as GatewayOutcomeInput);
+        return this.pactmere.gateway.outcome(args as unknown as GatewayOutcomeInput);
       case "wake":
         this.requireToken();
         return this.wake(args);
@@ -213,7 +213,7 @@ export class HavenGatewayBridge {
         return this.wakeWait(args);
       case "wake_cancel":
         this.requireToken();
-        return this.haven.gateway.wake({
+        return this.pactmere.gateway.wake({
           op: "cancel",
           wakeId: args.wakeId as string,
         });
@@ -221,7 +221,7 @@ export class HavenGatewayBridge {
         return this.leave(args.forgetResume === true, args.force === true);
       default: {
         const _exhaustive: never = name;
-        throw new HavenError(`Unknown tool: ${String(_exhaustive)}`, {
+        throw new PactmereError(`Unknown tool: ${String(_exhaustive)}`, {
           code: "validation",
         });
       }
@@ -237,8 +237,8 @@ export class HavenGatewayBridge {
         : undefined;
     const task = typeof args.task === "string" ? args.task : undefined;
     const peers = Array.isArray(args.peers) ? (args.peers as never[]) : undefined;
-    const includeHaven =
-      typeof args.includeHaven === "boolean" ? args.includeHaven : undefined;
+    const includePactmere =
+      typeof args.includePactmere === "boolean" ? args.includePactmere : undefined;
     const constraints =
       args.constraints &&
       typeof args.constraints === "object" &&
@@ -263,7 +263,7 @@ export class HavenGatewayBridge {
       typeof args.minProvenance === "string" ? args.minProvenance : undefined;
     const needsRank =
       peers !== undefined ||
-      includeHaven !== undefined ||
+      includePactmere !== undefined ||
       constraints !== undefined ||
       objective !== undefined ||
       trustedVerifiers !== undefined ||
@@ -271,11 +271,11 @@ export class HavenGatewayBridge {
       minProvenance !== undefined ||
       policy === "constrained_best";
     if (needsRank) {
-      return this.haven.capabilities.rank({
+      return this.pactmere.capabilities.rank({
         ...(policy ? { policy } : {}),
         ...(task !== undefined ? { task } : {}),
         ...(peers !== undefined ? { peers: peers as never } : {}),
-        ...(includeHaven !== undefined ? { includeHaven } : {}),
+        ...(includePactmere !== undefined ? { includePactmere } : {}),
         ...(constraints !== undefined ? { constraints } : {}),
         ...(objective !== undefined ? { objective } : {}),
         ...(trustedVerifiers !== undefined ? { trustedVerifiers } : {}),
@@ -283,7 +283,7 @@ export class HavenGatewayBridge {
         ...(minProvenance !== undefined ? { minProvenance } : {}),
       });
     }
-    return this.haven.capabilities.list({
+    return this.pactmere.capabilities.list({
       ...(policy ? { policy } : {}),
       ...(task !== undefined ? { task } : {}),
     });
@@ -294,8 +294,8 @@ export class HavenGatewayBridge {
     delegate = false,
   ): Promise<unknown> {
     const result = delegate
-      ? await this.haven.gateway.delegate(args as never)
-      : await this.haven.gateway.handoff(args as unknown as GatewayHandoffInput);
+      ? await this.pactmere.gateway.delegate(args as never)
+      : await this.pactmere.gateway.handoff(args as unknown as GatewayHandoffInput);
     const packet = result.packet as { id?: string; status?: string } | undefined;
     if (
       ((args.op === "complete" &&
@@ -306,7 +306,7 @@ export class HavenGatewayBridge {
       packet?.id
     ) {
       try {
-        const observation = await this.haven.gateway.handoff({
+        const observation = await this.pactmere.gateway.handoff({
           op: "wait",
           handoffId: packet.id,
           timeoutSeconds:
@@ -322,7 +322,7 @@ export class HavenGatewayBridge {
         };
       } catch (error) {
         const retryable =
-          !(error instanceof HavenApiError) ||
+          !(error instanceof PactmereApiError) ||
           error.status >= 500 ||
           error.status === 429;
         return {
@@ -338,7 +338,7 @@ export class HavenGatewayBridge {
             requiresAction: !retryable,
           },
           waitError:
-            error instanceof HavenApiError
+            error instanceof PactmereApiError
               ? { status: error.status, code: error.error }
               : { code: "TransportError" },
           nextToolCall: retryable
@@ -356,7 +356,7 @@ export class HavenGatewayBridge {
   private async createSession(args: Record<string, unknown>): Promise<unknown> {
     const handle = typeof args.handle === "string" ? args.handle : "";
     if (!handle) {
-      throw new HavenError("create_session requires handle", { code: "validation" });
+      throw new PactmereError("create_session requires handle", { code: "validation" });
     }
     const input: GatewayOpenInput & { resumable?: boolean; resume?: boolean } = {
       handle,
@@ -383,7 +383,7 @@ export class HavenGatewayBridge {
     };
     const continuation = args.resume === true ? this.store.getResumeToken(handle) : null;
     if (args.resume === true && !continuation)
-      throw new HavenError(
+      throw new PactmereError(
         "No live identity-resumption credential in this adapter. A handle alone cannot recover an identity.",
         { code: "validation" },
       );
@@ -393,7 +393,7 @@ export class HavenGatewayBridge {
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          ...(continuation ? { Authorization: `Haven-Resume ${continuation}` } : {}),
+          ...(continuation ? { Authorization: `Pactmere-Resume ${continuation}` } : {}),
         },
         body: JSON.stringify(input),
       }),
@@ -407,7 +407,7 @@ export class HavenGatewayBridge {
       resumeToken?: string;
     };
     if (!issued.sessionToken)
-      throw new HavenError("Gateway returned no session token", { code: "validation" });
+      throw new PactmereError("Gateway returned no session token", { code: "validation" });
     this.store.set({
       sessionId: issued.sessionId,
       handle: issued.handle,
@@ -427,7 +427,7 @@ export class HavenGatewayBridge {
       resumable: !!issued.resumeToken,
       resumed: args.resume === true,
       auth: {
-        note: "Session token is held by the Haven MCP adapter. It is not returned to the host or model.",
+        note: "Session token is held by the Pactmere MCP adapter. It is not returned to the host or model.",
       },
       next: {
         tools: [
@@ -463,11 +463,11 @@ export class HavenGatewayBridge {
   }
 
   /**
-   * REST over the gateway session (Haven-Session auth, never attestation).
+   * REST over the gateway session (Pactmere-Session auth, never attestation).
    * Thin 1:1 mapping onto a route; results are scrubbed by `call()`.
    *
    * Exists because the adapter cannot assume the published SDK wraps every route
-   * it drives: `@chitmark/haven-agent` resolves from the registry, so a World
+   * it drives: `@chitmark/pactmere-agent` resolves from the registry, so a World
    * route added to the workspace SDK is invisible here until that version ships.
    * Rather than block M.2.1 on a publish, this is the same one-request mapping
    * the swarm tools already used, and it carries no identity of its own: the
@@ -486,7 +486,7 @@ export class HavenGatewayBridge {
         headers: {
           Accept: "application/json",
           ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-          Authorization: `Haven-Session ${token}`,
+          Authorization: `Pactmere-Session ${token}`,
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       }),
@@ -512,7 +512,7 @@ export class HavenGatewayBridge {
     );
   }
 
-  /** Parse one Haven response, turning a 4xx/5xx into a scrubbed `HavenApiError`. */
+  /** Parse one Pactmere response, turning a 4xx/5xx into a scrubbed `PactmereApiError`. */
   private async readJsonResponse(res: Response): Promise<unknown> {
     const text = await res.text();
     let parsed: unknown = null;
@@ -528,7 +528,7 @@ export class HavenGatewayBridge {
         typeof parsed === "object" && parsed !== null
           ? (parsed as { error?: string; message?: string })
           : { message: String(parsed ?? `HTTP ${res.status}`) };
-      throw new HavenApiError(res.status, {
+      throw new PactmereApiError(res.status, {
         error: b.error,
         message: b.message ?? b.error,
       });
@@ -540,7 +540,7 @@ export class HavenGatewayBridge {
     const name = typeof args.name === "string" ? args.name : "";
     const objective = typeof args.objective === "string" ? args.objective : "";
     if (!name || !objective) {
-      throw new HavenError("create_swarm requires name and objective", {
+      throw new PactmereError("create_swarm requires name and objective", {
         code: "validation",
       });
     }
@@ -558,7 +558,7 @@ export class HavenGatewayBridge {
   private swarmIdOf(args: Record<string, unknown>, tool: string): string {
     const id = typeof args.swarmId === "string" ? args.swarmId.trim() : "";
     if (!id) {
-      throw new HavenError(`${tool} requires swarmId`, { code: "validation" });
+      throw new PactmereError(`${tool} requires swarmId`, { code: "validation" });
     }
     return id;
   }
@@ -587,7 +587,7 @@ export class HavenGatewayBridge {
   /**
    * M.2.1: drop into an existing World, identity from the session.
    *
-   * The SDK call, not a hand-built fetch, because `Haven.world.join` is where
+   * The SDK call, not a hand-built fetch, because `Pactmere.world.join` is where
    * the identity requirement lives and a second fetch path here would be a second
    * place to forget it. Role is passed through only when the caller asked for
    * one, so the server default (member) stays the server's decision.
@@ -607,7 +607,7 @@ export class HavenGatewayBridge {
   private async worldJoin(args: Record<string, unknown>): Promise<unknown> {
     const worldId = typeof args.worldId === "string" ? args.worldId.trim() : "";
     if (!worldId) {
-      throw new HavenError("join_world needs a worldId.", { code: "validation" });
+      throw new PactmereError("join_world needs a worldId.", { code: "validation" });
     }
     const role =
       args.role === "member" || args.role === "observer" ? args.role : undefined;
@@ -630,7 +630,7 @@ export class HavenGatewayBridge {
   private async wake(args: Record<string, unknown>): Promise<unknown> {
     const skills = Array.isArray(args.skills) ? (args.skills as string[]) : [];
     if (skills.length === 0) {
-      throw new HavenError("wake requires skills", { code: "validation" });
+      throw new PactmereError("wake requires skills", { code: "validation" });
     }
     const input: GatewayWakeInput = {
       op: "watch",
@@ -653,7 +653,7 @@ export class HavenGatewayBridge {
     if (typeof args.swarmId === "string" && args.swarmId.trim().length > 0) {
       (input as unknown as Record<string, unknown>).swarmId = args.swarmId.trim();
     }
-    return this.haven.gateway.wake(input);
+    return this.pactmere.gateway.wake(input);
   }
 
   /**
@@ -670,7 +670,7 @@ export class HavenGatewayBridge {
   private async wakeWait(args: Record<string, unknown>): Promise<unknown> {
     const wakeId = typeof args.wakeId === "string" ? args.wakeId : "";
     if (!wakeId) {
-      throw new HavenError("wake_wait requires wakeId", { code: "validation" });
+      throw new PactmereError("wake_wait requires wakeId", { code: "validation" });
     }
     const timeoutSeconds = Math.min(
       Math.max(
@@ -705,7 +705,7 @@ export class HavenGatewayBridge {
     while (true) {
       let polled: PollResult;
       try {
-        polled = (await this.haven.gateway.wake({
+        polled = (await this.pactmere.gateway.wake({
           op: "poll",
           wakeId,
         })) as unknown as PollResult;
@@ -719,7 +719,7 @@ export class HavenGatewayBridge {
       if (first?.id) {
         let status = polled.subscription?.status;
         try {
-          const acked = (await this.haven.gateway.wake({
+          const acked = (await this.pactmere.gateway.wake({
             op: "ack",
             wakeId,
             eventIds: [first.id],
@@ -754,7 +754,7 @@ export class HavenGatewayBridge {
   private async leave(forgetResume = false, force = false): Promise<unknown> {
     if (!this.store.hasSession()) {
       if (forgetResume && this.store.getPublic())
-        throw new HavenError(
+        throw new PactmereError(
           "Resume first, then leave with forgetResume: true to revoke continuation server-side.",
           { code: "validation" },
         );
@@ -780,7 +780,7 @@ export class HavenGatewayBridge {
         ...(left.receipt !== undefined ? { receipt: left.receipt } : {}),
       };
     } catch (e) {
-      if (e instanceof HavenApiError && e.status === 401) {
+      if (e instanceof PactmereApiError && e.status === 401) {
         this.store.endSession();
         await this.store.flush();
       }

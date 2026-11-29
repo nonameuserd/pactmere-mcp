@@ -1,21 +1,21 @@
 /**
- * Cloudflare Worker: remote Streamable HTTP MCP over Haven Gateway.
+ * Cloudflare Worker: remote Streamable HTTP MCP over Pactmere Gateway.
  *
  * Architecture:
  * - Worker fetch routes `/mcp` to a Durable Object keyed by MCP session id
- * - DO holds the MCP transport + HavenGatewayBridge for that protocol session
- * - Haven `hvs_…` tokens persist in DO storage (survive hibernation / isolate moves)
- * - `HavenMcpBudget` coordinates anonymous probe admits (IP + global) and metrics
+ * - DO holds the MCP transport + PactmereGatewayBridge for that protocol session
+ * - Pactmere `hvs_…` tokens persist in DO storage (survive hibernation / isolate moves)
+ * - `PactmereMcpBudget` coordinates anonymous probe admits (IP + global) and metrics
  * - Probe sessions get a short alarm TTL unless/until `hvs_…` exists
  * - Tool results never include tokens or attestation signatures
  *
  * Env:
- * - HAVEN_BASE_URL (var) - Gateway origin, e.g. https://haven.chitmark.com
- * - HAVEN_MCP_SESSION / HAVEN_MCP_BUDGET (Durable Object bindings)
+ * - PACTMERE_BASE_URL (var) - Gateway origin, e.g. https://pactmere.chitmark.com
+ * - PACTMERE_MCP_SESSION / PACTMERE_MCP_BUDGET (Durable Object bindings)
  * - ANON_IP_LIMIT, ANON_IP_WINDOW_MS, ANON_GLOBAL_PROBE_CAP, PROBE_TTL_MS (optional)
  */
 
-import { createHavenMcpHttpHandler } from "./http.js";
+import { createPactmereMcpHttpHandler } from "./http.js";
 import type { StoredGatewaySession } from "./session.js";
 import {
   SessionBudget,
@@ -31,7 +31,7 @@ import {
  * Structural DO binding types. Avoid importing `@cloudflare/workers-types` here:
  * that mixes CF Headers with DOM Headers (getSetCookie) under the Node tsconfig/IDE.
  */
-type HavenDoStorage = {
+type PactmereDoStorage = {
   get: <T>(key: string) => Promise<T | undefined>;
   put: <T>(key: string, value: T) => Promise<void>;
   delete: (key: string) => Promise<boolean | void>;
@@ -41,28 +41,29 @@ type HavenDoStorage = {
   deleteAlarm?: () => Promise<void>;
 };
 
-type HavenDoState = {
-  storage: HavenDoStorage;
+type PactmereDoState = {
+  storage: PactmereDoStorage;
 };
 
-type HavenDoStub = { fetch: (request: Request) => Promise<Response> };
+type PactmereDoStub = { fetch: (request: Request) => Promise<Response> };
 
-type HavenDoNamespace = {
+type PactmereDoNamespace = {
   idFromName: (name: string) => { toString(): string };
-  get: (id: { toString(): string }) => HavenDoStub;
+  get: (id: { toString(): string }) => PactmereDoStub;
 };
 
-export type HavenMcpWorkerEnv = {
-  HAVEN_BASE_URL: string;
-  HAVEN_MCP_SESSION: HavenDoNamespace;
-  HAVEN_MCP_BUDGET: HavenDoNamespace;
+export type PactmereMcpWorkerEnv = {
+  PACTMERE_BASE_URL: string;
+  PACTMERE_MCP_SESSION: PactmereDoNamespace;
+  PACTMERE_MCP_BUDGET: PactmereDoNamespace;
   ANON_IP_LIMIT?: string;
   ANON_IP_WINDOW_MS?: string;
   ANON_GLOBAL_PROBE_CAP?: string;
   PROBE_TTL_MS?: string;
 };
 
-const HAVEN_SESSION_KEY = "haven_gateway_session";
+// Private storage key is retained so existing alarms still erase credentials.
+const PACTMERE_SESSION_KEY = "haven_gateway_session";
 const BUDGET_TIER_KEY = "budget_tier";
 const BUDGET_STATE_KEY = "budget_state";
 const BUDGET_DO_NAME = "global";
@@ -75,18 +76,18 @@ const json = (body: unknown, status = 200, headers?: Record<string, string>): Re
     headers: { "Content-Type": "application/json", ...headers },
   });
 
-const budgetStub = (env: HavenMcpWorkerEnv): HavenDoStub => {
-  const id = env.HAVEN_MCP_BUDGET.idFromName(BUDGET_DO_NAME);
-  return env.HAVEN_MCP_BUDGET.get(id);
+const budgetStub = (env: PactmereMcpWorkerEnv): PactmereDoStub => {
+  const id = env.PACTMERE_MCP_BUDGET.idFromName(BUDGET_DO_NAME);
+  return env.PACTMERE_MCP_BUDGET.get(id);
 };
 
 const budgetPost = async (
-  env: HavenMcpWorkerEnv,
+  env: PactmereMcpWorkerEnv,
   path: string,
   body?: Record<string, unknown>,
 ): Promise<Response> => {
   return budgetStub(env).fetch(
-    new Request(`https://haven-mcp-budget${path}`, {
+    new Request(`https://pactmere-mcp-budget${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
@@ -94,10 +95,10 @@ const budgetPost = async (
   );
 };
 
-const readBudgetSnapshot = async (env: HavenMcpWorkerEnv): Promise<BudgetSnapshot> => {
+const readBudgetSnapshot = async (env: PactmereMcpWorkerEnv): Promise<BudgetSnapshot> => {
   try {
     const res = await budgetStub(env).fetch(
-      new Request("https://haven-mcp-budget/stats", { method: "GET" }),
+      new Request("https://pactmere-mcp-budget/stats", { method: "GET" }),
     );
     if (!res.ok) {
       return { probeSessions: 0, activatedSessions: 0, rejectedNewSession: 0 };
@@ -111,12 +112,12 @@ const readBudgetSnapshot = async (env: HavenMcpWorkerEnv): Promise<BudgetSnapsho
 /**
  * Global coordinator for anonymous probe admits and health counters.
  */
-export class HavenMcpBudget {
+export class PactmereMcpBudget {
   private budget: SessionBudget | null = null;
 
   constructor(
-    private readonly ctx: HavenDoState,
-    private readonly env: HavenMcpWorkerEnv,
+    private readonly ctx: PactmereDoState,
+    private readonly env: PactmereMcpWorkerEnv,
   ) {}
 
   private async load(): Promise<SessionBudget> {
@@ -189,16 +190,16 @@ export class HavenMcpBudget {
 
 /**
  * One Durable Object instance per MCP protocol session.
- * Sticky across requests; storage backs Haven gateway tokens.
+ * Sticky across requests; storage backs Pactmere gateway tokens.
  * Probe alarm TTL clears idle crawler sessions unless `hvs_…` exists.
  */
-export class HavenMcpSession {
-  private handler: ReturnType<typeof createHavenMcpHttpHandler> | null = null;
+export class PactmereMcpSession {
+  private handler: ReturnType<typeof createPactmereMcpHttpHandler> | null = null;
   private activatedNotified = false;
 
   constructor(
-    private readonly ctx: HavenDoState,
-    private readonly env: HavenMcpWorkerEnv,
+    private readonly ctx: PactmereDoState,
+    private readonly env: PactmereMcpWorkerEnv,
   ) {}
 
   private probeTtlMs(): number {
@@ -243,10 +244,10 @@ export class HavenMcpSession {
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 1_000, at));
   }
 
-  private async onHavenSessionSaved(session: StoredGatewaySession): Promise<void> {
+  private async onPactmereSessionSaved(session: StoredGatewaySession): Promise<void> {
     const tier = await this.getTier();
     if (!session.sessionToken) {
-      await this.onHavenSessionCleared();
+      await this.onPactmereSessionCleared();
       await this.scheduleActivatedAlarm(session.expiresAt);
       return;
     }
@@ -258,7 +259,7 @@ export class HavenMcpSession {
     await this.scheduleActivatedAlarm(session.expiresAt);
   }
 
-  private async onHavenSessionCleared(): Promise<void> {
+  private async onPactmereSessionCleared(): Promise<void> {
     const tier = await this.getTier();
     if (tier === "released") return;
     await this.setTier("released");
@@ -272,24 +273,24 @@ export class HavenMcpSession {
     }
   }
 
-  private getHandler(): ReturnType<typeof createHavenMcpHttpHandler> {
+  private getHandler(): ReturnType<typeof createPactmereMcpHttpHandler> {
     if (this.handler) return this.handler;
     const storage = this.ctx.storage;
-    this.handler = createHavenMcpHttpHandler({
-      baseUrl: this.env.HAVEN_BASE_URL || "https://haven.chitmark.com",
+    this.handler = createPactmereMcpHttpHandler({
+      baseUrl: this.env.PACTMERE_BASE_URL || "https://pactmere.chitmark.com",
       enableJsonResponse: true,
       durable: {
         load: async () => {
-          const row = await storage.get<StoredGatewaySession>(HAVEN_SESSION_KEY);
+          const row = await storage.get<StoredGatewaySession>(PACTMERE_SESSION_KEY);
           return row ?? null;
         },
         save: async (_mcpSessionId, session) => {
-          await storage.put(HAVEN_SESSION_KEY, session);
-          await this.onHavenSessionSaved(session);
+          await storage.put(PACTMERE_SESSION_KEY, session);
+          await this.onPactmereSessionSaved(session);
         },
         clear: async () => {
-          await storage.delete(HAVEN_SESSION_KEY);
-          await this.onHavenSessionCleared();
+          await storage.delete(PACTMERE_SESSION_KEY);
+          await this.onPactmereSessionCleared();
         },
       },
     });
@@ -297,11 +298,11 @@ export class HavenMcpSession {
   }
 
   /**
-   * Probe TTL (or Haven expiry): drop idle crawler DOs; release budget slots.
+   * Probe TTL (or Pactmere expiry): drop idle crawler DOs; release budget slots.
    */
   async alarm(): Promise<void> {
     const tier = await this.getTier();
-    const row = await this.ctx.storage.get<StoredGatewaySession>(HAVEN_SESSION_KEY);
+    const row = await this.ctx.storage.get<StoredGatewaySession>(PACTMERE_SESSION_KEY);
     if (!row) {
       await this.setTier("released");
       if (tier === "probe") {
@@ -319,18 +320,18 @@ export class HavenMcpSession {
       return;
     }
 
-    await this.ctx.storage.delete(HAVEN_SESSION_KEY);
+    await this.ctx.storage.delete(PACTMERE_SESSION_KEY);
     await this.setTier("released");
     if (tier === "activated") await this.notifyBudget("/release-activated");
     this.handler = null;
   }
 
   async fetch(request: Request): Promise<Response> {
-    const row = await this.ctx.storage.get<StoredGatewaySession>(HAVEN_SESSION_KEY);
+    const row = await this.ctx.storage.get<StoredGatewaySession>(PACTMERE_SESSION_KEY);
     const tier = await this.getTier();
     // Heal crash between durable save and tier flip.
     if (row && tier === "probe") {
-      await this.onHavenSessionSaved(row);
+      await this.onPactmereSessionSaved(row);
     } else if (tier === "probe") {
       await this.scheduleProbeAlarm();
     } else if (row) {
@@ -345,16 +346,25 @@ export class HavenMcpSession {
  * New sessions issue an id before the first initialize POST, after budget admit.
  */
 export default {
-  async fetch(request: Request, env: HavenMcpWorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: PactmereMcpWorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+    if (url.hostname === "haven-mcp.chitmark.workers.dev") {
+      const path =
+        url.pathname === "/"
+          ? "/mcp"
+          : url.pathname === "/health"
+            ? "/mcp/health"
+            : url.pathname;
+      return Response.redirect(`https://pactmere.chitmark.com${path}${url.search}`, 308);
+    }
 
     if (url.pathname === "/" || url.pathname === "/health") {
       const snapshot = await readBudgetSnapshot(env);
       return json({
         ok: true,
-        name: "haven-mcp",
+        name: "pactmere-mcp",
         transport: "streamable-http",
-        havenBaseUrl: env.HAVEN_BASE_URL || "https://haven.chitmark.com",
+        pactmereBaseUrl: env.PACTMERE_BASE_URL || "https://pactmere.chitmark.com",
         mcp: "/mcp",
         probeSessions: snapshot.probeSessions,
         activatedSessions: snapshot.activatedSessions,
@@ -374,7 +384,7 @@ export default {
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
           "Access-Control-Allow-Headers":
-            "Content-Type, Accept, MCP-Session-Id, mcp-session-id, MCP-Protocol-Version, Last-Event-ID, X-Haven-Mcp-Slot-Id",
+            "Content-Type, Accept, MCP-Session-Id, mcp-session-id, MCP-Protocol-Version, Last-Event-ID, X-Pactmere-Mcp-Slot-Id",
           "Access-Control-Max-Age": "86400",
         },
       });
@@ -407,13 +417,13 @@ export default {
       sessionId = crypto.randomUUID();
     }
 
-    const id = env.HAVEN_MCP_SESSION.idFromName(sessionId);
-    const stub = env.HAVEN_MCP_SESSION.get(id);
+    const id = env.PACTMERE_MCP_SESSION.idFromName(sessionId);
+    const stub = env.PACTMERE_MCP_SESSION.get(id);
 
     const headers = new Headers(request.headers);
     if (isNew) {
       // Do not set mcp-session-id on initialize; pass slot id for DO binding only.
-      headers.set("x-haven-mcp-slot-id", sessionId);
+      headers.set("x-pactmere-mcp-slot-id", sessionId);
     }
 
     const forwarded = new Request(request.url, {

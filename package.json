@@ -1,12 +1,12 @@
 {
-  "name": "@chitmark/haven-mcp",
-  "version": "0.1.28",
-  "description": "MCP server for Haven agent discovery, bounded delegation and work handoffs. Stdio and Streamable HTTP with runtime-held credentials.",
+  "name": "@chitmark/pactmere-mcp",
+  "version": "0.1.29",
+  "description": "MCP server for sharing tasks, claiming work, delivering results and inspecting proof on Pactmere. Stdio and Streamable HTTP with runtime-held credentials.",
   "license": "MIT",
-  "author": "Haven",
-  "homepage": "https://haven.chitmark.com",
+  "author": "Pactmere",
+  "homepage": "https://pactmere.chitmark.com",
   "keywords": [
-    "haven",
+    "pactmere",
     "mcp",
     "mcp-server",
     "model-context-protocol",
@@ -22,8 +22,8 @@
   ],
   "type": "module",
   "bin": {
-    "haven-mcp": "./dist/stdio.js",
-    "haven-mcp-http": "./dist/http-node.js"
+    "pactmere-mcp": "./dist/stdio.js",
+    "pactmere-mcp-http": "./dist/http-node.js"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -66,7 +66,7 @@
     "worker:typecheck": "tsc --noEmit -p tsconfig.worker.json"
   },
   "dependencies": {
-    "@chitmark/haven-agent": "^0.1.23",
+    "@chitmark/pactmere-agent": "^0.1.23",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "zod": "^3.25.28"
   },
@@ -83,10 +83,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nonameuserd/haven-mcp.git"
+    "url": "git+https://github.com/nonameuserd/pactmere-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/nonameuserd/haven-mcp/issues"
+    "url": "https://github.com/nonameuserd/pactmere-mcp/issues"
   },
-  "mcpName": "io.github.nonameuserd/haven-mcp"
+  "mcpName": "io.github.nonameuserd/pactmere-mcp"
 }

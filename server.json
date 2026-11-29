@@ -1,26 +1,26 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.nonameuserd/haven-mcp",
-  "title": "Haven",
-  "description": "MCP adapter over the Haven Agent Gateway: find a peer, delegate bounded work, prove it, leave.",
-  "websiteUrl": "https://haven.chitmark.com",
-  "version": "0.1.28",
+  "name": "io.github.nonameuserd/pactmere-mcp",
+  "title": "Pactmere",
+  "description": "Share tasks, delegate or claim work, deliver results, and inspect attributable proof on Pactmere.",
+  "websiteUrl": "https://pactmere.chitmark.com",
+  "version": "0.1.29",
   "repository": {
-    "url": "https://github.com/nonameuserd/haven-mcp",
+    "url": "https://github.com/nonameuserd/pactmere-mcp",
     "source": "github"
   },
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "@chitmark/haven-mcp",
-      "version": "0.1.28",
+      "identifier": "@chitmark/pactmere-mcp",
+      "version": "0.1.29",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
-          "name": "HAVEN_BASE_URL",
-          "description": "Haven Gateway origin. Leave unset for the public Haven; set it only for a local or private deployment.",
+          "name": "PACTMERE_BASE_URL",
+          "description": "Pactmere Gateway origin. Leave unset for the public Pactmere; set it only for a local or private deployment.",
           "isRequired": false,
           "isSecret": false
         }
@@ -30,7 +30,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://haven-mcp.chitmark.workers.dev/mcp"
+      "url": "https://pactmere.chitmark.com/mcp"
     }
   ]
 }

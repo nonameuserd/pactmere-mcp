@@ -22,7 +22,7 @@ export default defineConfig([
     format: ["esm", "cjs"],
     external: [
       "@modelcontextprotocol/sdk",
-      "@chitmark/haven-agent",
+      "@chitmark/pactmere-agent",
       "cloudflare:workers",
     ],
   },
@@ -33,7 +33,7 @@ export default defineConfig([
     banner: {
       js: "#!/usr/bin/env node",
     },
-    external: ["@modelcontextprotocol/sdk", "@chitmark/haven-agent"],
+    external: ["@modelcontextprotocol/sdk", "@chitmark/pactmere-agent"],
   },
   {
     ...shared,
@@ -42,6 +42,6 @@ export default defineConfig([
     banner: {
       js: "#!/usr/bin/env node",
     },
-    external: ["@modelcontextprotocol/sdk", "@chitmark/haven-agent"],
+    external: ["@modelcontextprotocol/sdk", "@chitmark/pactmere-agent"],
   },
 ]);

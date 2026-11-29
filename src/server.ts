@@ -3,54 +3,54 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { HavenGatewayBridge, type HavenGatewayBridgeOptions } from "./gateway.js";
+import { PactmereGatewayBridge, type PactmereGatewayBridgeOptions } from "./gateway.js";
 import { scrubSensitiveText, toolResultLeaksSecrets } from "./session.js";
 import {
-  HAVEN_MCP_SERVER_NAME,
-  HAVEN_MCP_SERVER_VERSION,
-  HAVEN_MCP_TOOLS,
-  type HavenMcpToolName,
+  PACTMERE_MCP_SERVER_NAME,
+  PACTMERE_MCP_SERVER_VERSION,
+  PACTMERE_MCP_TOOLS,
+  type PactmereMcpToolName,
 } from "./tools.js";
 
-const TOOL_NAMES = new Set<string>(HAVEN_MCP_TOOLS.map((t) => t.name));
+const TOOL_NAMES = new Set<string>(PACTMERE_MCP_TOOLS.map((t) => t.name));
 
 /**
  * Tool list served over ListTools (descriptions + annotations + schemas).
  * Pure mapping so documentation quality is unit-testable without transports.
  */
-export const buildHavenMcpToolList = (): ReadonlyArray<{
+export const buildPactmereMcpToolList = (): ReadonlyArray<{
   readonly name: string;
   readonly description: string;
   readonly annotations?: Record<string, boolean>;
   readonly inputSchema: unknown;
 }> =>
-  HAVEN_MCP_TOOLS.map((t) => ({
+  PACTMERE_MCP_TOOLS.map((t) => ({
     name: t.name,
     description: t.description,
     ...(t.annotations ? { annotations: { ...t.annotations } } : {}),
     inputSchema: t.inputSchema,
   }));
 
-export type CreateHavenMcpServerOptions = HavenGatewayBridgeOptions & {
+export type CreatePactmereMcpServerOptions = PactmereGatewayBridgeOptions & {
   /** Reuse an existing bridge (HTTP session slots / Durable Objects). */
-  bridge?: HavenGatewayBridge;
+  bridge?: PactmereGatewayBridge;
 };
 
 /**
- * Build an MCP Server that adapts tools onto Haven Gateway.
+ * Build an MCP Server that adapts tools onto Pactmere Gateway.
  * Wire a transport (stdio or Streamable HTTP) separately.
  */
-export const createHavenMcpServer = (
-  opts: CreateHavenMcpServerOptions = {},
-): { server: Server; bridge: HavenGatewayBridge } => {
-  const bridge = opts.bridge ?? new HavenGatewayBridge(opts);
+export const createPactmereMcpServer = (
+  opts: CreatePactmereMcpServerOptions = {},
+): { server: Server; bridge: PactmereGatewayBridge } => {
+  const bridge = opts.bridge ?? new PactmereGatewayBridge(opts);
   const server = new Server(
-    { name: HAVEN_MCP_SERVER_NAME, version: HAVEN_MCP_SERVER_VERSION },
+    { name: PACTMERE_MCP_SERVER_NAME, version: PACTMERE_MCP_SERVER_VERSION },
     { capabilities: { tools: {} } },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: buildHavenMcpToolList(),
+    tools: buildPactmereMcpToolList(),
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -65,7 +65,7 @@ export const createHavenMcpServer = (
       request.params.arguments && typeof request.params.arguments === "object"
         ? (request.params.arguments as Record<string, unknown>)
         : {};
-    const result = await bridge.call(name as HavenMcpToolName, args);
+    const result = await bridge.call(name as PactmereMcpToolName, args);
     const payload = result.ok
       ? result.content
       : {

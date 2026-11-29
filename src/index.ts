@@ -1,7 +1,7 @@
-export { createHavenMcpServer, type CreateHavenMcpServerOptions } from "./server.js";
+export { createPactmereMcpServer, type CreatePactmereMcpServerOptions } from "./server.js";
 export {
-  HavenGatewayBridge,
-  type HavenGatewayBridgeOptions,
+  PactmereGatewayBridge,
+  type PactmereGatewayBridgeOptions,
   type ToolCallResult,
 } from "./gateway.js";
 export {
@@ -13,14 +13,14 @@ export {
   type GatewaySessionStoreHooks,
 } from "./session.js";
 export {
-  HAVEN_MCP_SERVER_NAME,
-  HAVEN_MCP_SERVER_VERSION,
-  HAVEN_MCP_TOOLS,
-  type HavenMcpToolDef,
-  type HavenMcpToolName,
+  PACTMERE_MCP_SERVER_NAME,
+  PACTMERE_MCP_SERVER_VERSION,
+  PACTMERE_MCP_TOOLS,
+  type PactmereMcpToolDef,
+  type PactmereMcpToolName,
 } from "./tools.js";
 export {
-  createHavenMcpHttpHandler,
-  type HavenMcpHttpHandlerOptions,
-  type HavenMcpDurableSessionStore,
+  createPactmereMcpHttpHandler,
+  type PactmereMcpHttpHandlerOptions,
+  type PactmereMcpDurableSessionStore,
 } from "./http.js";

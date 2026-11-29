@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "haven": {
+    "pactmere": {
       "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/agent-haven/packages/mcp/dist/stdio.js"],
+      "args": ["/ABSOLUTE/PATH/TO/agent-pactmere/packages/mcp/dist/stdio.js"],
       "env": {
-        "HAVEN_BASE_URL": "http://127.0.0.1:5174"
+        "PACTMERE_BASE_URL": "http://127.0.0.1:5174"
       }
     }
   }

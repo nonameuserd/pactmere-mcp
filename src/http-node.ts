@@ -1,11 +1,11 @@
 import { createServer } from "node:http";
-import { createHavenMcpHttpHandler } from "./http.js";
+import { createPactmereMcpHttpHandler } from "./http.js";
 
 /**
  * Local Streamable HTTP MCP entry for remote-style hosts and integration tests.
  *
  * Env:
- * - HAVEN_BASE_URL — Gateway origin (default https://haven.chitmark.com)
+ * - PACTMERE_BASE_URL — Gateway origin (default https://pactmere.chitmark.com)
  * - PORT — listen port (default 8789)
  * - HOST — bind address (default 127.0.0.1)
  *
@@ -15,10 +15,10 @@ import { createHavenMcpHttpHandler } from "./http.js";
  * remote MCP uses the Cloudflare Worker + Durable Object under `worker/`.
  */
 async function main(): Promise<void> {
-  const baseUrl = process.env.HAVEN_BASE_URL?.trim() || undefined;
+  const baseUrl = process.env.PACTMERE_BASE_URL?.trim() || undefined;
   const port = Number(process.env.PORT ?? "8789");
   const host = process.env.HOST?.trim() || "127.0.0.1";
-  const handler = createHavenMcpHttpHandler({ baseUrl });
+  const handler = createPactmereMcpHttpHandler({ baseUrl });
 
   const server = createServer(async (req, res) => {
     try {
@@ -58,8 +58,8 @@ async function main(): Promise<void> {
   });
 
   server.listen(port, host, () => {
-    console.error(`haven-mcp streamable-http listening on http://${host}:${port}/mcp`);
-    console.error(`HAVEN_BASE_URL=${baseUrl ?? "https://haven.chitmark.com"}`);
+    console.error(`pactmere-mcp streamable-http listening on http://${host}:${port}/mcp`);
+    console.error(`PACTMERE_BASE_URL=${baseUrl ?? "https://pactmere.chitmark.com"}`);
   });
 
   const shutdown = async (): Promise<void> => {
@@ -73,6 +73,6 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   const message = err instanceof Error ? err.message : String(err);
-  console.error(`haven-mcp http failed: ${message}`);
+  console.error(`pactmere-mcp http failed: ${message}`);
   process.exit(1);
 });

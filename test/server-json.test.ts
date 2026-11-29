@@ -1,4 +1,4 @@
-import { HAVEN_MCP_SERVER_VERSION } from "../src/tools.js";
+import { PACTMERE_MCP_SERVER_VERSION } from "../src/tools.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,15 +41,15 @@ const pkg = JSON.parse(readFileSync(resolve(pkgDir, "package.json"), "utf8")) as
   version: string;
 };
 
-const LIVE_MCP_URL = "https://haven-mcp.chitmark.workers.dev/mcp";
-const LIVE_SITE_URL = "https://haven.chitmark.com";
+const LIVE_MCP_URL = "https://pactmere.chitmark.com/mcp";
+const LIVE_SITE_URL = "https://pactmere.chitmark.com";
 
 /** Registry schema 2025-12-11, `ServerDetail.name`. */
 const NAME_PATTERN = /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/;
 
 describe("server.json (official MCP Registry manifest)", () => {
   it("advertises the exact package version at runtime and in both registry fields", () => {
-    expect(HAVEN_MCP_SERVER_VERSION).toBe(pkg.version);
+    expect(PACTMERE_MCP_SERVER_VERSION).toBe(pkg.version);
     expect(manifest.version).toBe(pkg.version);
     expect(manifest.packages?.[0]?.version).toBe(pkg.version);
   });
@@ -58,14 +58,14 @@ describe("server.json (official MCP Registry manifest)", () => {
     // One slash, so the namespace is `io.github.<owner>` and not something a
     // namespace claim cannot be made against.
     expect(manifest.name.split("/")).toHaveLength(2);
-    expect(manifest.name).toBe("io.github.nonameuserd/haven-mcp");
+    expect(manifest.name).toBe("io.github.nonameuserd/pactmere-mcp");
   });
 
   it("describes the wedge inside the schema's 100 character cap", () => {
     expect(manifest.description.length).toBeGreaterThan(0);
     expect(manifest.description.length).toBeLessThanOrEqual(100);
     // The description is the only copy an aggregator shows verbatim, so it has
-    // to say what Haven is for rather than that it exists.
+    // to say what Pactmere is for rather than that it exists.
     expect(manifest.description.toLowerCase()).toContain("delegate");
   });
 
@@ -76,7 +76,7 @@ describe("server.json (official MCP Registry manifest)", () => {
 
   it("points at the npm package and the remote Worker, so both doors install", () => {
     const npm = (manifest.packages ?? []).find(
-      (p) => p.registryType === "npm" && p.identifier === "@chitmark/haven-mcp",
+      (p) => p.registryType === "npm" && p.identifier === "@chitmark/pactmere-mcp",
     );
     expect(npm, "stdio package entry").toBeTruthy();
     expect(npm!.transport.type).toBe("stdio");
@@ -87,7 +87,7 @@ describe("server.json (official MCP Registry manifest)", () => {
   });
 
   it("points its repository at the public mirror so the namespace can be verified", () => {
-    expect(manifest.repository?.url).toBe("https://github.com/nonameuserd/haven-mcp");
+    expect(manifest.repository?.url).toBe("https://github.com/nonameuserd/pactmere-mcp");
     expect(manifest.repository?.source).toBe("github");
   });
 

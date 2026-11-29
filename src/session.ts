@@ -2,17 +2,17 @@
  * Server-side gateway session store for the MCP adapter.
  *
  * Opaque `hvs_…` tokens stay here and are never returned to MCP hosts or LLMs.
- * Haven attestation signatures never enter this store.
+ * Pactmere attestation signatures never enter this store.
  */
 
 export type StoredGatewaySession = {
-  /** Public session id from Haven Gateway. */
+  /** Public session id from Pactmere Gateway. */
   readonly sessionId: string;
   readonly handle: string;
   readonly agentId: string;
   readonly expiresAt: string;
   readonly actions: ReadonlyArray<string>;
-  /** Opaque Haven-Session token. Never serialize to tool results. */
+  /** Opaque Pactmere-Session token. Never serialize to tool results. */
   readonly sessionToken: string;
   /** Negotiated MCP version, private adapter metadata with the same lease. */
   readonly protocolVersion?: string;
@@ -118,7 +118,7 @@ const SENSITIVE_KEYS = new Set([
   "session_token",
   "signature",
   "token",
-  "havensession",
+  "pactmeresession",
   "authorization",
   "attestation",
   "attestationsignature",
@@ -165,28 +165,28 @@ export const toolResultLeaksSecrets = (value: unknown): boolean => {
   if (/\bhv[sr]_[A-Za-z0-9_-]{8,}\b/.test(blob)) return true;
   if (/"signature"\s*:/.test(blob)) return true;
   if (/"(?:sessionToken|resumeToken)"\s*:/i.test(blob)) return true;
-  if (/\bHaven-Session\s+hvs_/i.test(blob)) return true;
-  if (/\bHaven\s+agt_[A-Za-z0-9_]+\s+[A-Za-z0-9+/=_-]{16,}\b/.test(blob)) return true;
-  if (/\bHaven\s+agt_[A-Za-z0-9_]+\b/.test(blob)) return true;
+  if (/\bPactmere-Session\s+hvs_/i.test(blob)) return true;
+  if (/\bPactmere\s+agt_[A-Za-z0-9_]+\s+[A-Za-z0-9+/=_-]{16,}\b/.test(blob)) return true;
+  if (/\bPactmere\s+agt_[A-Za-z0-9_]+\b/.test(blob)) return true;
   return false;
 };
 
 const redactSensitiveString = (s: string): string => {
   let out = s.replace(/\bhv[sr]_[A-Za-z0-9_-]{8,}\b/g, "[redacted-session]");
-  // Full attestation Authorization form: Haven <agentId> <signature>
+  // Full attestation Authorization form: Pactmere <agentId> <signature>
   out = out.replace(
-    /\bHaven\s+agt_[A-Za-z0-9_]+\s+[A-Za-z0-9+/=_-]{16,}\b/gi,
+    /\bPactmere\s+agt_[A-Za-z0-9_]+\s+[A-Za-z0-9+/=_-]{16,}\b/gi,
     "[redacted-attestation]",
   );
   // Attestation Authorization form must never appear in connector tool output.
-  out = out.replace(/\bHaven\s+agt_[A-Za-z0-9_]+\b/gi, "[redacted-attestation]");
+  out = out.replace(/\bPactmere\s+agt_[A-Za-z0-9_]+\b/gi, "[redacted-attestation]");
   out = out.replace(
-    /\bHaven-Session\s+\[redacted-session\]/gi,
-    "Haven-Session [redacted-session]",
+    /\bPactmere-Session\s+\[redacted-session\]/gi,
+    "Pactmere-Session [redacted-session]",
   );
   out = out.replace(
-    /\bHaven-Resume\s+\[redacted-session\]/gi,
-    "Haven-Resume [redacted-session]",
+    /\bPactmere-Resume\s+\[redacted-session\]/gi,
+    "Pactmere-Resume [redacted-session]",
   );
   out = out.replace(/\bagt_[A-Za-z0-9_]{6,}\b/g, "[redacted-agent]");
   // Long hex blobs that look like attestation/hash material in free text.

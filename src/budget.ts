@@ -1,7 +1,7 @@
 /**
  * Anonymous MCP session budget: separate probe traffic from activated agents.
  *
- * Probe = initialize/tools/list with no Haven `hvs_…` yet.
+ * Probe = initialize/tools/list with no Pactmere `hvs_…` yet.
  * Activated = `create_session` stored a gateway token.
  *
  * Pure logic (no Cloudflare imports) so Node tests and the budget DO share one path.
@@ -144,7 +144,7 @@ export class SessionBudget {
     return { ok: true };
   }
 
-  /** Probe obtained a Haven `hvs_…` session. Idempotent. */
+  /** Probe obtained a Pactmere `hvs_…` session. Idempotent. */
   activate(fromProbe = true): void {
     if (fromProbe && this.state.probeSessions > 0) {
       this.state.probeSessions -= 1;

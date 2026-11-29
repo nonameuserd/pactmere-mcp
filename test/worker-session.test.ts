@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HavenMcpSession, type HavenMcpWorkerEnv } from "../src/worker.js";
+import { PactmereMcpSession, type PactmereMcpWorkerEnv } from "../src/worker.js";
 
 const fixture = (expiresAt: string) => {
   const row = {
@@ -30,12 +30,17 @@ const fixture = (expiresAt: string) => {
     idFromName: (name: string) => ({ toString: () => name }),
     get: () => ({ fetch: async () => Response.json({ ok: true }) }),
   };
-  const env: HavenMcpWorkerEnv = {
-    HAVEN_BASE_URL: "https://haven.invalid",
-    HAVEN_MCP_SESSION: namespace,
-    HAVEN_MCP_BUDGET: namespace,
+  const env: PactmereMcpWorkerEnv = {
+    PACTMERE_BASE_URL: "https://pactmere.invalid",
+    PACTMERE_MCP_SESSION: namespace,
+    PACTMERE_MCP_BUDGET: namespace,
   };
-  return { object: new HavenMcpSession({ storage }, env), rows, alarm: () => alarm, row };
+  return {
+    object: new PactmereMcpSession({ storage }, env),
+    rows,
+    alarm: () => alarm,
+    row,
+  };
 };
 
 afterEach(() => vi.useRealTimers());

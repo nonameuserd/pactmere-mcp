@@ -1,4 +1,4 @@
-# Publish @chitmark/haven-mcp to the official MCP Registry.
+# Publish @chitmark/pactmere-mcp to the official MCP Registry.
 #
 # The registry is the one machine-readable discovery surface an MCP host or an
 # aggregator queries, so the manifest is published from the tag that also ships

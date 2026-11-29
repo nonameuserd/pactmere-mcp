@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach } from "vitest";
-import { createHavenMcpHttpHandler } from "../src/http.js";
+import { createPactmereMcpHttpHandler } from "../src/http.js";
 import { toolResultLeaksSecrets } from "../src/session.js";
 
 type FetchCall = { url: string; init?: RequestInit };
@@ -39,7 +39,7 @@ const mockGatewayFetch = (): { fetchImpl: typeof fetch; calls: FetchCall[] } => 
 };
 
 const mcpPost = async (
-  handler: ReturnType<typeof createHavenMcpHttpHandler>,
+  handler: ReturnType<typeof createPactmereMcpHttpHandler>,
   body: unknown,
   sessionId?: string,
 ): Promise<{ status: number; headers: Headers; json: unknown }> => {
@@ -86,8 +86,8 @@ const extractToolText = (payload: unknown): string => {
   return JSON.stringify(payload);
 };
 
-describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
-  let handler: ReturnType<typeof createHavenMcpHttpHandler> | null = null;
+describe("createPactmereMcpHttpHandler (Streamable HTTP)", () => {
+  let handler: ReturnType<typeof createPactmereMcpHttpHandler> | null = null;
 
   afterEach(async () => {
     if (handler) {
@@ -97,7 +97,7 @@ describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
   });
 
   it("health and CORS preflight", async () => {
-    handler = createHavenMcpHttpHandler({ baseUrl: "https://haven.test" });
+    handler = createPactmereMcpHttpHandler({ baseUrl: "https://pactmere.test" });
     const health = await handler.fetch(new Request("http://127.0.0.1/health"));
     expect(health.status).toBe(200);
     const body = (await health.json()) as { transport: string };
@@ -117,8 +117,8 @@ describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
 
   it("initialize → tools/list → create_session scrubbing over HTTP", async () => {
     const { fetchImpl, calls } = mockGatewayFetch();
-    handler = createHavenMcpHttpHandler({
-      baseUrl: "https://haven.test",
+    handler = createPactmereMcpHttpHandler({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
     });
 
@@ -129,7 +129,7 @@ describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
       params: {
         protocolVersion: "2024-11-05",
         capabilities: {},
-        clientInfo: { name: "haven-mcp-test", version: "0.0.0" },
+        clientInfo: { name: "pactmere-mcp-test", version: "0.0.0" },
       },
     });
     expect(init.status).toBe(200);
@@ -223,8 +223,8 @@ describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
           kv.delete(id);
         },
       };
-      handler = createHavenMcpHttpHandler({
-        baseUrl: "https://haven.test",
+      handler = createPactmereMcpHttpHandler({
+        baseUrl: "https://pactmere.test",
         fetch: fetchImpl,
         enableJsonResponse,
         durable,
@@ -267,8 +267,8 @@ describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
 
       // Simulate isolate wake: close in-memory MCP slots, keep durable KV.
       await handler.close();
-      handler = createHavenMcpHttpHandler({
-        baseUrl: "https://haven.test",
+      handler = createPactmereMcpHttpHandler({
+        baseUrl: "https://pactmere.test",
         fetch: fetchImpl,
         enableJsonResponse,
         durable,
@@ -312,7 +312,7 @@ describe("createHavenMcpHttpHandler (Streamable HTTP)", () => {
 
 it("refuses unknown and expired cold session ids without allocating slots", async () => {
   const cleared: string[] = [];
-  const handler = createHavenMcpHttpHandler({
+  const handler = createPactmereMcpHttpHandler({
     durable: {
       load: async (id) =>
         id === "expired"
